@@ -4,19 +4,23 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#080808">
+    <meta name="color-scheme" content="dark">
     <title>StarShin</title>
 
     <style>
         :root {
             --bg-void: #080808;
             --violet-glow: rgba(139, 92, 246, 0.25);
-            --violet-border: rgba(168, 85, 247, 0.35);
+            --violet-deep: rgba(88, 28, 135, 0.16);
+            --violet-veil: rgba(109, 40, 217, 0.22);
+            --loader-track: rgba(168, 85, 247, 0.22);
+            --loader-accent: #c084fc;
             --text-main: #f5f3ff;
             --text-muted: rgba(245, 243, 255, 0.72);
             --ease-cinematic: cubic-bezier(0.22, 1, 0.36, 1);
         }
 
-        * {
+        *, *::before, *::after {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
@@ -26,10 +30,11 @@
             width: 100%;
             height: 100%;
             overflow: hidden;
-            background: var(--bg-void);
+            background-color: var(--bg-void);
             color: var(--text-main);
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
             -webkit-font-smoothing: antialiased;
+            text-rendering: optimizeLegibility;
         }
 
         .ambient-aura {
@@ -37,10 +42,11 @@
             inset: -20%;
             background:
                 radial-gradient(circle at 50% 45%, var(--violet-glow), transparent 55%),
-                radial-gradient(circle at 20% 80%, rgba(88, 28, 135, 0.16), transparent 45%);
+                radial-gradient(circle at 20% 80%, var(--violet-deep), transparent 45%);
             pointer-events: none;
             z-index: 0;
             opacity: 0.85;
+            transform: translateZ(0);
             transition: opacity 0.9s var(--ease-cinematic);
         }
 
@@ -55,28 +61,31 @@
             height: 100%;
             border: none;
             background: transparent;
-            transition: opacity 0.85s var(--ease-cinematic), transform 1s var(--ease-cinematic), visibility 0.85s ease;
+            transition:
+                opacity 0.85s var(--ease-cinematic),
+                transform 1s var(--ease-cinematic),
+                visibility 0.85s ease;
             will-change: opacity, transform;
         }
 
         #frame-intro {
             z-index: 2;
             opacity: 1;
-            transform: scale(1);
+            transform: scale(1) translateZ(0);
             visibility: visible;
         }
 
         #frame-base44 {
             z-index: 1;
             opacity: 0;
-            transform: scale(1.02);
+            transform: scale(1.02) translateZ(0);
             visibility: hidden;
             pointer-events: none;
         }
 
         body.stage-base44 #frame-intro {
             opacity: 0;
-            transform: scale(0.985);
+            transform: scale(0.985) translateZ(0);
             visibility: hidden;
             pointer-events: none;
         }
@@ -84,7 +93,7 @@
         body.stage-base44 #frame-base44 {
             z-index: 2;
             opacity: 1;
-            transform: scale(1);
+            transform: scale(1) translateZ(0);
             visibility: visible;
             pointer-events: auto;
         }
@@ -93,11 +102,12 @@
             position: fixed;
             inset: 0;
             z-index: 8;
-            background: radial-gradient(circle at center, rgba(109, 40, 217, 0.22), rgba(8, 8, 8, 0.88));
+            background: radial-gradient(circle at center, var(--violet-veil), rgba(8, 8, 8, 0.88));
             backdrop-filter: blur(10px);
             -webkit-backdrop-filter: blur(10px);
             opacity: 0;
             pointer-events: none;
+            transform: translateZ(0);
             transition: opacity 0.5s var(--ease-cinematic);
         }
 
@@ -130,9 +140,10 @@
             width: 34px;
             height: 34px;
             border-radius: 50%;
-            border: 1.5px solid rgba(168, 85, 247, 0.22);
-            border-top-color: #c084fc;
+            border: 1.5px solid var(--loader-track);
+            border-top-color: var(--loader-accent);
             animation: spin 0.95s linear infinite;
+            will-change: transform;
         }
 
         .loader-text {
@@ -145,14 +156,27 @@
         @keyframes spin {
             to { transform: rotate(360deg); }
         }
+
+        @media (prefers-reduced-motion: reduce) {
+            .ambient-aura,
+            .stage-frame,
+            #transition-veil,
+            #loading-screen {
+                transition-duration: 0.01ms !important;
+            }
+
+            .loader-ring {
+                animation-duration: 2.5s;
+            }
+        }
     </style>
 </head>
 <body>
 
     <div class="ambient-aura" aria-hidden="true"></div>
 
-    <div id="loading-screen">
-        <div class="loader-ring"></div>
+    <div id="loading-screen" role="status" aria-live="polite">
+        <div class="loader-ring" aria-hidden="true"></div>
         <div class="loader-text" id="loading-label">Carregando StarShin</div>
     </div>
 
@@ -164,6 +188,7 @@
         class="stage-frame"
         src="https://starshin.lovable.app"
         title="StarShin — Introdução"
+        referrerpolicy="strict-origin-when-cross-origin"
         allow="autoplay; fullscreen; clipboard-read; clipboard-write; encrypted-media"
         allowfullscreen>
     </iframe>
@@ -174,6 +199,7 @@
         class="stage-frame"
         data-src="https://starshin.base44.app"
         title="StarShin — Base44"
+        referrerpolicy="strict-origin-when-cross-origin"
         allow="autoplay; fullscreen; clipboard-read; clipboard-write; encrypted-media"
         allowfullscreen>
     </iframe>
@@ -185,8 +211,6 @@
             const CONFIG = {
                 introUrl: "https://starshin.lovable.app",
                 base44Url: "https://starshin.base44.app",
-                // Tempo em ms para transitar automaticamente para o Base44 após o carregamento da intro.
-                // Ajuste aqui se a animação do Lovable tiver duração diferente de 15 segundos.
                 autoTransitionMs: 15000,
                 preloadLeadMs: 3000,
                 loadTimeoutMs: 10000,
@@ -204,45 +228,66 @@
             let introLoaded = false;
             let base44Preloaded = false;
             let base44Loaded = false;
+            let transitionScheduled = false;
 
             let autoTransitionTimer = null;
             let preloadTimer = null;
             let introWatchdogTimer = null;
+            let veilHideTimer = null;
+            let stageSwitchTimer = null;
 
             function clearAllTimers() {
                 clearTimeout(autoTransitionTimer);
                 clearTimeout(preloadTimer);
                 clearTimeout(introWatchdogTimer);
+                clearTimeout(veilHideTimer);
+                clearTimeout(stageSwitchTimer);
+                autoTransitionTimer = null;
+                preloadTimer = null;
+                introWatchdogTimer = null;
+                veilHideTimer = null;
+                stageSwitchTimer = null;
+            }
+
+            function hideLoading() {
+                loadingScreen.classList.add("hidden");
+            }
+
+            function showLoading(text) {
+                if (text) {
+                    loadingLabel.textContent = text;
+                }
+                loadingScreen.classList.remove("hidden");
             }
 
             function preloadBase44() {
-                if (base44Preloaded) return;
+                if (base44Preloaded || !frameBase44) return;
                 base44Preloaded = true;
-                frameBase44.src = frameBase44.getAttribute("data-src") || CONFIG.base44Url;
+                const targetUrl = frameBase44.getAttribute("data-src") || CONFIG.base44Url;
+                if (frameBase44.getAttribute("src") !== targetUrl) {
+                    frameBase44.src = targetUrl;
+                }
             }
 
             function switchToBase44() {
                 if (isTransitioning || currentStage === "base44") return;
                 isTransitioning = true;
+                transitionScheduled = false;
                 clearAllTimers();
                 preloadBase44();
 
-                loadingLabel.textContent = "Carregando StarShin";
-                if (!base44Loaded) {
-                    loadingScreen.classList.remove("hidden");
-                }
-
+                showLoading("Carregando StarShin");
                 transitionVeil.classList.add("active");
 
-                setTimeout(() => {
+                stageSwitchTimer = setTimeout(() => {
                     currentStage = "base44";
                     document.body.classList.add("stage-base44");
 
                     if (base44Loaded) {
-                        loadingScreen.classList.add("hidden");
+                        hideLoading();
                     }
 
-                    setTimeout(() => {
+                    veilHideTimer = setTimeout(() => {
                         transitionVeil.classList.remove("active");
                         isTransitioning = false;
                     }, 200);
@@ -250,6 +295,8 @@
             }
 
             function scheduleAutoTransition() {
+                if (currentStage !== "intro" || transitionScheduled) return;
+                transitionScheduled = true;
                 clearTimeout(autoTransitionTimer);
                 clearTimeout(preloadTimer);
 
@@ -265,15 +312,16 @@
             frameIntro.addEventListener("load", () => {
                 if (currentStage !== "intro") return;
                 clearTimeout(introWatchdogTimer);
+                introWatchdogTimer = null;
                 introLoaded = true;
-                loadingScreen.classList.add("hidden");
+                hideLoading();
                 scheduleAutoTransition();
             });
 
             frameBase44.addEventListener("load", () => {
                 base44Loaded = true;
                 if (currentStage === "base44") {
-                    loadingScreen.classList.add("hidden");
+                    hideLoading();
                 }
             });
 
@@ -293,9 +341,11 @@
                 }
             });
 
+            window.addEventListener("pagehide", clearAllTimers, { passive: true });
+
             introWatchdogTimer = setTimeout(() => {
                 if (!introLoaded && currentStage === "intro") {
-                    loadingScreen.classList.add("hidden");
+                    hideLoading();
                     scheduleAutoTransition();
                 }
             }, CONFIG.loadTimeoutMs);
