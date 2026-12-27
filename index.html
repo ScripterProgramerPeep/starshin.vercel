@@ -1,14 +1,23 @@
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#080808">
-
     <title>StarShin</title>
 
     <style>
+        :root {
+            --bg-void: #080808;
+            --violet-glow: rgba(139, 92, 246, 0.25);
+            --violet-border: rgba(168, 85, 247, 0.35);
+            --glass-bg: rgba(14, 10, 22, 0.58);
+            --glass-hover: rgba(34, 18, 58, 0.75);
+            --text-main: #f5f3ff;
+            --text-muted: rgba(245, 243, 255, 0.7);
+            --ease-cinematic: cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
         * {
             margin: 0;
             padding: 0;
@@ -19,55 +28,477 @@
             width: 100%;
             height: 100%;
             overflow: hidden;
-            background: #080808;
+            background: var(--bg-void);
+            color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            -webkit-font-smoothing: antialiased;
         }
 
-        #site {
-            display: block;
+        .ambient-aura {
+            position: fixed;
+            inset: -20%;
+            background:
+                radial-gradient(circle at 50% 45%, var(--violet-glow), transparent 55%),
+                radial-gradient(circle at 20% 80%, rgba(88, 28, 135, 0.16), transparent 45%);
+            pointer-events: none;
+            z-index: 0;
+            opacity: 0.85;
+            transition: opacity 0.9s var(--ease-cinematic);
+        }
+
+        body.stage-base44 .ambient-aura {
+            opacity: 0.2;
+        }
+
+        .stage-frame {
+            position: fixed;
+            inset: 0;
             width: 100%;
             height: 100%;
             border: none;
-            background: #080808;
+            background: transparent;
+            transition: opacity 0.85s var(--ease-cinematic), transform 1s var(--ease-cinematic), visibility 0.85s ease;
+            will-change: opacity, transform;
         }
 
-        #loading {
+        #frame-intro {
+            z-index: 2;
+            opacity: 1;
+            transform: scale(1);
+            visibility: visible;
+        }
+
+        #frame-base44 {
+            z-index: 1;
+            opacity: 0;
+            transform: scale(1.02);
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        body.stage-base44 #frame-intro {
+            opacity: 0;
+            transform: scale(0.985);
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        body.stage-base44 #frame-base44 {
+            z-index: 2;
+            opacity: 1;
+            transform: scale(1);
+            visibility: visible;
+            pointer-events: auto;
+        }
+
+        #transition-veil {
             position: fixed;
             inset: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: #080808;
-            color: #fff;
-            font-family: Arial, sans-serif;
-            z-index: 2;
+            z-index: 8;
+            background: radial-gradient(circle at center, rgba(109, 40, 217, 0.22), rgba(8, 8, 8, 0.88));
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s var(--ease-cinematic);
         }
 
-        #loading.hidden {
+        #transition-veil.active {
+            opacity: 1;
+        }
+
+        #loading-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 15;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            background: rgba(8, 8, 8, 0.92);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            transition: opacity 0.6s var(--ease-cinematic), visibility 0.6s ease;
+        }
+
+        #loading-screen.hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .loader-ring {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: 1.5px solid rgba(168, 85, 247, 0.22);
+            border-top-color: #c084fc;
+            animation: spin 0.95s linear infinite;
+        }
+
+        .loader-text {
+            font-size: 11px;
+            letter-spacing: 0.22em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Controle discreto apenas para rever a intro se quiser */
+        .hud-controls {
+            position: fixed;
+            right: 20px;
+            bottom: 20px;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .hud-btn {
+            appearance: none;
+            border: 1px solid var(--violet-border);
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            color: var(--text-main);
+            padding: 9px 14px;
+            border-radius: 999px;
+            font-size: 11px;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: background 0.25s ease, border-color 0.25s ease, transform 0.2s ease;
+        }
+
+        .hud-btn:hover {
+            background: var(--glass-hover);
+            border-color: rgba(192, 132, 252, 0.7);
+            transform: translateY(-1px);
+        }
+
+        #embed-fallback {
+            position: fixed;
+            inset: 0;
+            z-index: 12;
             display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            background: rgba(8, 8, 8, 0.88);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+        }
+
+        #embed-fallback.visible {
+            display: flex;
+        }
+
+        .fallback-card {
+            max-width: 440px;
+            width: 100%;
+            padding: 28px;
+            border-radius: 20px;
+            background: rgba(20, 12, 34, 0.68);
+            border: 1px solid var(--violet-border);
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+            text-align: center;
+        }
+
+        .fallback-card h2 {
+            font-size: 18px;
+            font-weight: 500;
+            margin-bottom: 10px;
+        }
+
+        .fallback-card p {
+            font-size: 13px;
+            line-height: 1.6;
+            color: var(--text-muted);
+            margin-bottom: 20px;
+        }
+
+        .fallback-actions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
         }
     </style>
 </head>
-
 <body>
 
-    <div id="loading">Carregando StarShin...</div>
+    <div class="ambient-aura" aria-hidden="true"></div>
 
+    <div id="loading-screen">
+        <div class="loader-ring"></div>
+        <div class="loader-text" id="loading-label">Carregando StarShin</div>
+    </div>
+
+    <div id="transition-veil" aria-hidden="true"></div>
+
+    <!-- 1. Iframe da Introdução (roda seu próprio progresso automático) -->
     <iframe
-        id="site"
+        id="frame-intro"
+        class="stage-frame"
         src="https://starshin.lovable.app"
-        title="StarShin"
-        allow="fullscreen; clipboard-read; clipboard-write"
+        title="StarShin — Introdução"
+        allow="autoplay; fullscreen; clipboard-read; clipboard-write; encrypted-media"
         allowfullscreen>
     </iframe>
 
+    <!-- 2. Iframe do Base44 (exibido dentro do mesmo domínio da Vercel) -->
+    <iframe
+        id="frame-base44"
+        class="stage-frame"
+        data-src="https://starshine.base44.app"
+        title="StarShin — Base44"
+        allow="autoplay; fullscreen; clipboard-read; clipboard-write; encrypted-media"
+        allowfullscreen>
+    </iframe>
+
+    <div class="hud-controls">
+        <button id="btn-replay-intro" class="hud-btn" type="button" title="Rever introdução">
+            Rever intro
+        </button>
+    </div>
+
+    <div id="embed-fallback" role="dialog" aria-modal="true" aria-labelledby="fallback-title">
+        <div class="fallback-card">
+            <h2 id="fallback-title">Visualização em iframe bloqueada</h2>
+            <p id="fallback-desc">
+                O destino impediu a exibição dentro de um iframe neste navegador.
+            </p>
+            <div class="fallback-actions">
+                <button id="btn-retry-stage" class="hud-btn" type="button">Tentar novamente</button>
+            </div>
+        </div>
+    </div>
+
     <script>
-        const frame = document.getElementById("site");
-        const loading = document.getElementById("loading");
+        (function () {
+            "use strict";
 
-        frame.addEventListener("load", () => {
-            loading.classList.add("hidden");
-        });
+            const CONFIG = {
+                introUrl: "https://starshin.lovable.app",
+                base44Url: "https://starshine.base44.app",
+                // Tempo de segurança (em ms) caso a intro termine sozinha e o iframe dispare um segundo load
+                // ou caso você queira garantir a troca automática mesmo sem sinal externo.
+                // Ex: 15000 = 15s após o carregamento da intro. Coloque 0 para depender apenas de eventos/load.
+                autoFallbackMs: 15000,
+                // Antecedência para pré-carregar o Base44 antes da troca
+                preloadLeadMs: 3000,
+                // Tempo limite para detectar falha/bloqueio de carregamento
+                loadTimeoutMs: 10000,
+                transitionDurationMs: 500
+            };
+
+            const frameIntro = document.getElementById("frame-intro");
+            const frameBase44 = document.getElementById("frame-base44");
+            const loadingScreen = document.getElementById("loading-screen");
+            const loadingLabel = document.getElementById("loading-label");
+            const transitionVeil = document.getElementById("transition-veil");
+            const btnReplay = document.getElementById("btn-replay-intro");
+            const fallbackBox = document.getElementById("embed-fallback");
+            const fallbackDesc = document.getElementById("fallback-desc");
+            const btnRetry = document.getElementById("btn-retry-stage");
+
+            let currentStage = "intro"; // "intro" | "base44"
+            let isTransitioning = false;
+            let introLoadCount = 0;
+            let base44Preloaded = false;
+            let base44Loaded = false;
+            let introLoaded = false;
+
+            let autoFallbackTimer = null;
+            let preloadTimer = null;
+            let introWatchdogTimer = null;
+            let base44WatchdogTimer = null;
+
+            function clearAllTimers() {
+                clearTimeout(autoFallbackTimer);
+                clearTimeout(preloadTimer);
+                clearTimeout(introWatchdogTimer);
+                clearTimeout(base44WatchdogTimer);
+            }
+
+            function hideFallback() {
+                fallbackBox.classList.remove("visible");
+            }
+
+            function showFallback(stageName) {
+                fallbackDesc.textContent =
+                    `Não foi possível exibir "${stageName}" dentro do iframe neste navegador.`;
+                fallbackBox.classList.add("visible");
+            }
+
+            function preloadBase44() {
+                if (base44Preloaded) return;
+                base44Preloaded = true;
+
+                const targetSrc = frameBase44.getAttribute("data-src") || CONFIG.base44Url;
+                frameBase44.src = targetSrc;
+
+                clearTimeout(base44WatchdogTimer);
+                base44WatchdogTimer = setTimeout(() => {
+                    if (!base44Loaded && currentStage === "base44") {
+                        showFallback("Base44");
+                    }
+                }, CONFIG.loadTimeoutMs);
+            }
+
+            // Troca automática dentro do mesmo domínio da Vercel (sem abrir outra aba ou sair do domínio)
+            function goToBase44Automatically() {
+                if (isTransitioning || currentStage === "base44") return;
+
+                isTransitioning = true;
+                clearAllTimers();
+                hideFallback();
+                preloadBase44();
+
+                loadingLabel.textContent = "Carregando experiência";
+                if (!base44Loaded) {
+                    loadingScreen.classList.remove("hidden");
+                }
+
+                transitionVeil.classList.add("active");
+
+                setTimeout(() => {
+                    currentStage = "base44";
+                    document.body.classList.add("stage-base44");
+
+                    // Descarrega a intro após o fade para encerrar o ciclo e liberar recursos
+                    setTimeout(() => {
+                        if (currentStage === "base44") {
+                            frameIntro.src = "about:blank";
+                        }
+                    }, 900);
+
+                    if (base44Loaded) {
+                        loadingScreen.classList.add("hidden");
+                    }
+
+                    setTimeout(() => {
+                        transitionVeil.classList.remove("active");
+                        isTransitioning = false;
+                    }, 200);
+                }, CONFIG.transitionDurationMs);
+            }
+
+            function replayIntro() {
+                if (isTransitioning) return;
+
+                isTransitioning = true;
+                clearAllTimers();
+                hideFallback();
+
+                introLoadCount = 0;
+                introLoaded = false;
+                loadingLabel.textContent = "Reiniciando introdução";
+                loadingScreen.classList.remove("hidden");
+                transitionVeil.classList.add("active");
+
+                setTimeout(() => {
+                    currentStage = "intro";
+                    document.body.classList.remove("stage-base44");
+                    frameIntro.src = CONFIG.introUrl;
+
+                    setTimeout(() => {
+                        transitionVeil.classList.remove("active");
+                        isTransitioning = false;
+                    }, 200);
+                }, CONFIG.transitionDurationMs);
+            }
+
+            function scheduleTimersAfterIntroLoad() {
+                clearTimeout(autoFallbackTimer);
+                clearTimeout(preloadTimer);
+
+                if (CONFIG.autoFallbackMs > 0) {
+                    const lead = Math.max(500, CONFIG.autoFallbackMs - CONFIG.preloadLeadMs);
+                    preloadTimer = setTimeout(preloadBase44, lead);
+                    autoFallbackTimer = setTimeout(goToBase44Automatically, CONFIG.autoFallbackMs);
+                }
+            }
+
+            // Se o próprio site do Lovable navegar/redirecionar dentro do iframe ao terminar,
+            // o segundo evento "load" (ou mudança de hash/estado) já aciona a troca limpa para o Base44
+            frameIntro.addEventListener("load", () => {
+                const src = frameIntro.getAttribute("src") || "";
+                if (!src || src === "about:blank") return;
+
+                clearTimeout(introWatchdogTimer);
+                introLoaded = true;
+                introLoadCount += 1;
+
+                if (currentStage === "intro") {
+                    loadingScreen.classList.add("hidden");
+
+                    if (introLoadCount === 1) {
+                        scheduleTimersAfterIntroLoad();
+                    } else {
+                        // Caso o Lovable tenha disparado um redirecionamento interno ao concluir
+                        goToBase44Automatically();
+                    }
+                }
+            });
+
+            frameBase44.addEventListener("load", () => {
+                const src = frameBase44.getAttribute("src") || "";
+                if (!src || src === "about:blank") return;
+
+                clearTimeout(base44WatchdogTimer);
+                base44Loaded = true;
+
+                if (currentStage === "base44") {
+                    loadingScreen.classList.add("hidden");
+                }
+            });
+
+            // Caso a intro envie qualquer mensagem indicando término/redirecionamento
+            window.addEventListener("message", (event) => {
+                const data = event.data;
+                if (
+                    data === "STARSHIN_INTRO_DONE" ||
+                    data === "STARSHIN_GO_BASE44" ||
+                    data === "INTRO_FINISHED" ||
+                    (typeof data === "object" && data !== null && (
+                        data.type === "STARSHIN_INTRO_DONE" ||
+                        data.type === "INTRO_FINISHED" ||
+                        data.action === "GO_TO_BASE44"
+                    ))
+                ) {
+                    goToBase44Automatically();
+                }
+            });
+
+            btnReplay.addEventListener("click", replayIntro);
+
+            btnRetry.addEventListener("click", () => {
+                hideFallback();
+                if (currentStage === "base44") {
+                    base44Loaded = false;
+                    base44Preloaded = false;
+                    loadingScreen.classList.remove("hidden");
+                    preloadBase44();
+                } else {
+                    replayIntro();
+                }
+            });
+
+            // Inicialização direta na introdução
+            frameIntro.src = CONFIG.introUrl;
+            introWatchdogTimer = setTimeout(() => {
+                if (!introLoaded && currentStage === "intro") {
+                    loadingScreen.classList.add("hidden");
+                    scheduleTimersAfterIntroLoad();
+                }
+            }, CONFIG.loadTimeoutMs);
+        })();
     </script>
-
 </body>
 </html>
