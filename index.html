@@ -13,6 +13,9 @@
             --violet-glow: rgba(139, 92, 246, 0.25);
             --violet-deep: rgba(88, 28, 135, 0.16);
             --violet-veil: rgba(109, 40, 217, 0.22);
+            --violet-border: rgba(168, 85, 247, 0.35);
+            --glass-bg: rgba(16, 11, 26, 0.68);
+            --glass-hover: rgba(38, 20, 64, 0.85);
             --loader-track: rgba(168, 85, 247, 0.22);
             --loader-accent: #c084fc;
             --text-main: #f5f3ff;
@@ -46,7 +49,6 @@
             pointer-events: none;
             z-index: 0;
             opacity: 0.85;
-            transform: translateZ(0);
             transition: opacity 0.9s var(--ease-cinematic);
         }
 
@@ -65,27 +67,30 @@
                 opacity 0.85s var(--ease-cinematic),
                 transform 1s var(--ease-cinematic),
                 visibility 0.85s ease;
+        }
+
+        body.is-animating .stage-frame {
             will-change: opacity, transform;
         }
 
         #frame-intro {
             z-index: 2;
             opacity: 1;
-            transform: scale(1) translateZ(0);
+            transform: scale(1);
             visibility: visible;
         }
 
         #frame-base44 {
             z-index: 1;
             opacity: 0;
-            transform: scale(1.02) translateZ(0);
+            transform: scale(1.02);
             visibility: hidden;
             pointer-events: none;
         }
 
         body.stage-base44 #frame-intro {
             opacity: 0;
-            transform: scale(0.985) translateZ(0);
+            transform: scale(0.985);
             visibility: hidden;
             pointer-events: none;
         }
@@ -93,7 +98,7 @@
         body.stage-base44 #frame-base44 {
             z-index: 2;
             opacity: 1;
-            transform: scale(1) translateZ(0);
+            transform: scale(1);
             visibility: visible;
             pointer-events: auto;
         }
@@ -107,7 +112,6 @@
             -webkit-backdrop-filter: blur(10px);
             opacity: 0;
             pointer-events: none;
-            transform: translateZ(0);
             transition: opacity 0.5s var(--ease-cinematic);
         }
 
@@ -143,7 +147,6 @@
             border: 1.5px solid var(--loader-track);
             border-top-color: var(--loader-accent);
             animation: spin 0.95s linear infinite;
-            will-change: transform;
         }
 
         .loader-text {
@@ -151,6 +154,59 @@
             letter-spacing: 0.22em;
             text-transform: uppercase;
             color: var(--text-muted);
+        }
+
+        #frame-notice {
+            position: fixed;
+            inset: 0;
+            z-index: 20;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: rgba(8, 8, 8, 0.86);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+
+        #frame-notice.visible {
+            display: flex;
+        }
+
+        .notice-box {
+            max-width: 400px;
+            width: 100%;
+            padding: 24px;
+            border-radius: 18px;
+            background: var(--glass-bg);
+            border: 1px solid var(--violet-border);
+            text-align: center;
+        }
+
+        .notice-box p {
+            font-size: 13px;
+            line-height: 1.55;
+            color: var(--text-muted);
+            margin-bottom: 16px;
+        }
+
+        .notice-btn {
+            appearance: none;
+            border: 1px solid var(--violet-border);
+            background: var(--glass-bg);
+            color: var(--text-main);
+            padding: 9px 16px;
+            border-radius: 999px;
+            font-size: 11px;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: background 0.25s ease, border-color 0.25s ease;
+        }
+
+        .notice-btn:hover {
+            background: var(--glass-hover);
+            border-color: var(--loader-accent);
         }
 
         @keyframes spin {
@@ -204,6 +260,13 @@
         allowfullscreen>
     </iframe>
 
+    <div id="frame-notice" role="alertdialog" aria-modal="true" aria-live="assertive">
+        <div class="notice-box">
+            <p id="frame-notice-text">Não foi possível concluir o carregamento da experiência.</p>
+            <button id="frame-notice-retry" class="notice-btn" type="button">Tentar novamente</button>
+        </div>
+    </div>
+
     <script>
         (function () {
             "use strict";
@@ -211,9 +274,14 @@
             const CONFIG = {
                 introUrl: "https://starshin.lovable.app",
                 base44Url: "https://starshin.base44.app",
+                allowedOrigins: [
+                    "https://starshin.lovable.app",
+                    window.location.origin
+                ],
                 autoTransitionMs: 15000,
                 preloadLeadMs: 3000,
                 loadTimeoutMs: 10000,
+                base44TimeoutMs: 12000,
                 transitionDurationMs: 500
             };
 
@@ -222,31 +290,41 @@
             const loadingScreen = document.getElementById("loading-screen");
             const loadingLabel = document.getElementById("loading-label");
             const transitionVeil = document.getElementById("transition-veil");
+            const frameNotice = document.getElementById("frame-notice");
+            const frameNoticeText = document.getElementById("frame-notice-text");
+            const frameNoticeRetry = document.getElementById("frame-notice-retry");
 
-            let currentStage = "intro";
-            let isTransitioning = false;
+            const STATE = {
+                INTRO_LOADING: "intro_loading",
+                INTRO_PLAYING: "intro_playing",
+                TRANSITIONING: "transitioning",
+                BASE44_ACTIVE: "base44_active"
+            };
+
+            let state = STATE.INTRO_LOADING;
             let introLoaded = false;
             let base44Preloaded = false;
             let base44Loaded = false;
-            let transitionScheduled = false;
+            let timersArmed = false;
 
-            let autoTransitionTimer = null;
-            let preloadTimer = null;
-            let introWatchdogTimer = null;
-            let veilHideTimer = null;
-            let stageSwitchTimer = null;
+            const timers = {
+                autoTransition: null,
+                preload: null,
+                introWatchdog: null,
+                base44Watchdog: null,
+                stageSwitch: null,
+                veilHide: null
+            };
+
+            function clearTimer(name) {
+                if (timers[name] !== null) {
+                    clearTimeout(timers[name]);
+                    timers[name] = null;
+                }
+            }
 
             function clearAllTimers() {
-                clearTimeout(autoTransitionTimer);
-                clearTimeout(preloadTimer);
-                clearTimeout(introWatchdogTimer);
-                clearTimeout(veilHideTimer);
-                clearTimeout(stageSwitchTimer);
-                autoTransitionTimer = null;
-                preloadTimer = null;
-                introWatchdogTimer = null;
-                veilHideTimer = null;
-                stageSwitchTimer = null;
+                Object.keys(timers).forEach(clearTimer);
             }
 
             function hideLoading() {
@@ -260,91 +338,150 @@
                 loadingScreen.classList.remove("hidden");
             }
 
-            function preloadBase44() {
-                if (base44Preloaded || !frameBase44) return;
-                base44Preloaded = true;
-                const targetUrl = frameBase44.getAttribute("data-src") || CONFIG.base44Url;
-                if (frameBase44.getAttribute("src") !== targetUrl) {
-                    frameBase44.src = targetUrl;
+            function hideNotice() {
+                frameNotice.classList.remove("visible");
+            }
+
+            function showNotice(message) {
+                frameNoticeText.textContent = message;
+                frameNotice.classList.add("visible");
+            }
+
+            function isSafeUrl(url) {
+                try {
+                    const parsed = new URL(url, window.location.origin);
+                    return parsed.protocol === "https:" || parsed.protocol === "http:";
+                } catch (_) {
+                    return false;
                 }
             }
 
+            function preloadBase44() {
+                if (base44Preloaded || !frameBase44) return;
+                const rawUrl = frameBase44.getAttribute("data-src") || CONFIG.base44Url;
+                if (!isSafeUrl(rawUrl)) return;
+
+                base44Preloaded = true;
+                if (frameBase44.getAttribute("src") !== rawUrl) {
+                    frameBase44.src = rawUrl;
+                }
+
+                clearTimer("base44Watchdog");
+                timers.base44Watchdog = setTimeout(() => {
+                    if (!base44Loaded && state === STATE.BASE44_ACTIVE) {
+                        hideLoading();
+                        showNotice("A página demorou para responder dentro do quadro.");
+                    }
+                }, CONFIG.base44TimeoutMs);
+            }
+
             function switchToBase44() {
-                if (isTransitioning || currentStage === "base44") return;
-                isTransitioning = true;
-                transitionScheduled = false;
+                if (state === STATE.TRANSITIONING || state === STATE.BASE44_ACTIVE) return;
+
+                state = STATE.TRANSITIONING;
+                timersArmed = false;
                 clearAllTimers();
+                hideNotice();
                 preloadBase44();
 
+                document.body.classList.add("is-animating");
                 showLoading("Carregando StarShin");
                 transitionVeil.classList.add("active");
 
-                stageSwitchTimer = setTimeout(() => {
-                    currentStage = "base44";
+                timers.stageSwitch = setTimeout(() => {
+                    state = STATE.BASE44_ACTIVE;
                     document.body.classList.add("stage-base44");
 
                     if (base44Loaded) {
                         hideLoading();
                     }
 
-                    veilHideTimer = setTimeout(() => {
+                    timers.veilHide = setTimeout(() => {
                         transitionVeil.classList.remove("active");
-                        isTransitioning = false;
+                        document.body.classList.remove("is-animating");
                     }, 200);
                 }, CONFIG.transitionDurationMs);
             }
 
             function scheduleAutoTransition() {
-                if (currentStage !== "intro" || transitionScheduled) return;
-                transitionScheduled = true;
-                clearTimeout(autoTransitionTimer);
-                clearTimeout(preloadTimer);
+                if (timersArmed || state === STATE.TRANSITIONING || state === STATE.BASE44_ACTIVE) return;
+                timersArmed = true;
+                clearTimer("autoTransition");
+                clearTimer("preload");
 
                 if (CONFIG.autoTransitionMs > 0) {
                     const lead = Math.max(500, CONFIG.autoTransitionMs - CONFIG.preloadLeadMs);
-                    preloadTimer = setTimeout(preloadBase44, lead);
-                    autoTransitionTimer = setTimeout(switchToBase44, CONFIG.autoTransitionMs);
+                    timers.preload = setTimeout(preloadBase44, lead);
+                    timers.autoTransition = setTimeout(switchToBase44, CONFIG.autoTransitionMs);
                 } else {
-                    preloadTimer = setTimeout(preloadBase44, 2500);
+                    timers.preload = setTimeout(preloadBase44, 2500);
                 }
             }
 
+            function isDoneMessage(data) {
+                if (typeof data === "string") {
+                    return data === "STARSHIN_INTRO_DONE" ||
+                        data === "STARSHIN_GO_BASE44" ||
+                        data === "INTRO_FINISHED";
+                }
+                if (typeof data === "object" && data !== null) {
+                    return data.type === "STARSHIN_INTRO_DONE" ||
+                        data.type === "INTRO_FINISHED" ||
+                        data.action === "GO_TO_BASE44";
+                }
+                return false;
+            }
+
             frameIntro.addEventListener("load", () => {
-                if (currentStage !== "intro") return;
-                clearTimeout(introWatchdogTimer);
-                introWatchdogTimer = null;
+                if (state === STATE.TRANSITIONING || state === STATE.BASE44_ACTIVE) return;
+                clearTimer("introWatchdog");
                 introLoaded = true;
+                state = STATE.INTRO_PLAYING;
+                hideNotice();
                 hideLoading();
                 scheduleAutoTransition();
             });
 
             frameBase44.addEventListener("load", () => {
+                clearTimer("base44Watchdog");
                 base44Loaded = true;
-                if (currentStage === "base44") {
+                hideNotice();
+                if (state === STATE.BASE44_ACTIVE) {
                     hideLoading();
                 }
             });
 
             window.addEventListener("message", (event) => {
-                const data = event.data;
-                if (
-                    data === "STARSHIN_INTRO_DONE" ||
-                    data === "STARSHIN_GO_BASE44" ||
-                    data === "INTRO_FINISHED" ||
-                    (typeof data === "object" && data !== null && (
-                        data.type === "STARSHIN_INTRO_DONE" ||
-                        data.type === "INTRO_FINISHED" ||
-                        data.action === "GO_TO_BASE44"
-                    ))
-                ) {
+                if (!CONFIG.allowedOrigins.includes(event.origin)) return;
+                if (isDoneMessage(event.data)) {
                     switchToBase44();
+                }
+            });
+
+            frameNoticeRetry.addEventListener("click", () => {
+                hideNotice();
+                if (state === STATE.BASE44_ACTIVE) {
+                    base44Loaded = false;
+                    base44Preloaded = false;
+                    showLoading("Carregando StarShin");
+                    preloadBase44();
+                } else if (isSafeUrl(CONFIG.introUrl)) {
+                    introLoaded = false;
+                    timersArmed = false;
+                    state = STATE.INTRO_LOADING;
+                    showLoading("Carregando StarShin");
+                    frameIntro.src = CONFIG.introUrl;
                 }
             });
 
             window.addEventListener("pagehide", clearAllTimers, { passive: true });
 
-            introWatchdogTimer = setTimeout(() => {
-                if (!introLoaded && currentStage === "intro") {
+            if (isSafeUrl(CONFIG.introUrl)) {
+                frameIntro.src = CONFIG.introUrl;
+            }
+
+            timers.introWatchdog = setTimeout(() => {
+                if (!introLoaded && state === STATE.INTRO_LOADING) {
                     hideLoading();
                     scheduleAutoTransition();
                 }
